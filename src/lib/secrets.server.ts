@@ -15,7 +15,10 @@ export type SecretName =
   | "BREVO_API_KEY"
   | "MAIL_FROM"
   | "OWNER_EMAIL"
-  | "ADMIN_PASSWORD";
+  | "ADMIN_PASSWORD"
+  | "IG_ACCESS_TOKEN"
+  | "IG_USER_ID"
+  | "IG_AUTOREPLY";
 
 export function secret(name: SecretName): string {
   const fromEnv = (bindings() as unknown as Record<string, unknown>)[name];

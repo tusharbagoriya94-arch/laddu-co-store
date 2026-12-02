@@ -174,3 +174,8 @@ ${button}${help}
   const title = stage === 1 ? "Aapka payment poora nahi hua" : "Seth ji ke laddu aapka intezaar kar rahe hain";
   return send({ email: o.email, name: o.name }, subject, shell(title, body), BUSINESS.email);
 }
+
+// Short internal note to the owner (used by the Instagram comment bot for flagged comments).
+export async function sendPlainOwnerEmail(subject: string, bodyHtml: string) {
+  return send({ email: ownerEmail() }, subject, shell(subject, bodyHtml));
+}

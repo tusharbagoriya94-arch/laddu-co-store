@@ -3,6 +3,7 @@ import "./lib/error-capture";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { applySecurityHeaders } from "./lib/security-headers.server";
+import { IG_SQL } from "./lib/ig-schema";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -47,6 +48,7 @@ function ensureSchema(env: unknown) {
         if (!have.has(name)) await db.prepare(`ALTER TABLE orders ADD COLUMN ${name} ${type}`).run();
       }
       for (const sql of EXTRA_SQL) await db.prepare(sql).run();
+      for (const sql of IG_SQL) await db.prepare(sql).run();
     })().catch((e) => {
       schemaReady = undefined;
       console.error("schema setup failed", e);
@@ -105,9 +107,21 @@ export default {
     }
   },
 
-  // Cron trigger (wrangler.jsonc → triggers.crons, every 15 minutes):
-  // sends the 1 h and 24 h "payment adhoora" reminder emails.
-  async scheduled(_controller: unknown, env: unknown, ctx: { waitUntil: (p: Promise<unknown>) => void }) {
+  // Cron triggers (wrangler.jsonc → triggers.crons):
+  //  - every 15 min: the 1 h and 24 h "payment adhoora" reminder emails
+  //  - every 5 min:  Instagram comment auto-like + auto-reply (src/lib/ig-comments.server.ts)
+  async scheduled(controller: { cron?: string }, env: unknown, ctx: { waitUntil: (p: Promise<unknown>) => void }) {
+    if (controller?.cron === "*/5 * * * *") {
+      ctx.waitUntil(
+        (async () => {
+          await ensureSchema(env);
+          const { runCommentBot } = await import("./lib/ig-comments.server");
+          const result = await runCommentBot();
+          console.log("instagram comments", JSON.stringify(result));
+        })().catch((e) => console.error("instagram comments failed", e)),
+      );
+      return;
+    }
     ctx.waitUntil(
       (async () => {
         await ensureSchema(env);

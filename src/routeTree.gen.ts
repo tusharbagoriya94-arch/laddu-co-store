@@ -18,6 +18,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as OrderCodeRouteImport } from './routes/order.$code'
 import { Route as ApiStopRemindersRouteImport } from './routes/api/stop-reminders'
 import { Route as ApiRazorpayWebhookRouteImport } from './routes/api/razorpay-webhook'
+import { Route as ApiIgRepliesRouteImport } from './routes/api/ig-replies'
 import { Route as ApiCashfreeWebhookRouteImport } from './routes/api/cashfree-webhook'
 
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
@@ -65,6 +66,11 @@ const ApiRazorpayWebhookRoute = ApiRazorpayWebhookRouteImport.update({
   path: '/api/razorpay-webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiIgRepliesRoute = ApiIgRepliesRouteImport.update({
+  id: '/api/ig-replies',
+  path: '/api/ig-replies',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCashfreeWebhookRoute = ApiCashfreeWebhookRouteImport.update({
   id: '/api/cashfree-webhook',
   path: '/api/cashfree-webhook',
@@ -79,6 +85,7 @@ export interface FileRoutesByFullPath {
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/api/cashfree-webhook': typeof ApiCashfreeWebhookRoute
+  '/api/ig-replies': typeof ApiIgRepliesRoute
   '/api/razorpay-webhook': typeof ApiRazorpayWebhookRoute
   '/api/stop-reminders': typeof ApiStopRemindersRoute
   '/order/$code': typeof OrderCodeRoute
@@ -91,6 +98,7 @@ export interface FileRoutesByTo {
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/api/cashfree-webhook': typeof ApiCashfreeWebhookRoute
+  '/api/ig-replies': typeof ApiIgRepliesRoute
   '/api/razorpay-webhook': typeof ApiRazorpayWebhookRoute
   '/api/stop-reminders': typeof ApiStopRemindersRoute
   '/order/$code': typeof OrderCodeRoute
@@ -104,6 +112,7 @@ export interface FileRoutesById {
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/api/cashfree-webhook': typeof ApiCashfreeWebhookRoute
+  '/api/ig-replies': typeof ApiIgRepliesRoute
   '/api/razorpay-webhook': typeof ApiRazorpayWebhookRoute
   '/api/stop-reminders': typeof ApiStopRemindersRoute
   '/order/$code': typeof OrderCodeRoute
@@ -118,6 +127,7 @@ export interface FileRouteTypes {
     | '/robots.txt'
     | '/sitemap.xml'
     | '/api/cashfree-webhook'
+    | '/api/ig-replies'
     | '/api/razorpay-webhook'
     | '/api/stop-reminders'
     | '/order/$code'
@@ -130,6 +140,7 @@ export interface FileRouteTypes {
     | '/robots.txt'
     | '/sitemap.xml'
     | '/api/cashfree-webhook'
+    | '/api/ig-replies'
     | '/api/razorpay-webhook'
     | '/api/stop-reminders'
     | '/order/$code'
@@ -142,6 +153,7 @@ export interface FileRouteTypes {
     | '/robots.txt'
     | '/sitemap.xml'
     | '/api/cashfree-webhook'
+    | '/api/ig-replies'
     | '/api/razorpay-webhook'
     | '/api/stop-reminders'
     | '/order/$code'
@@ -155,6 +167,7 @@ export interface RootRouteChildren {
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   ApiCashfreeWebhookRoute: typeof ApiCashfreeWebhookRoute
+  ApiIgRepliesRoute: typeof ApiIgRepliesRoute
   ApiRazorpayWebhookRoute: typeof ApiRazorpayWebhookRoute
   ApiStopRemindersRoute: typeof ApiStopRemindersRoute
   OrderCodeRoute: typeof OrderCodeRoute
@@ -225,6 +238,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiRazorpayWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/ig-replies': {
+      id: '/api/ig-replies'
+      path: '/api/ig-replies'
+      fullPath: '/api/ig-replies'
+      preLoaderRoute: typeof ApiIgRepliesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/cashfree-webhook': {
       id: '/api/cashfree-webhook'
       path: '/api/cashfree-webhook'
@@ -243,6 +263,7 @@ const rootRouteChildren: RootRouteChildren = {
   RobotsDottxtRoute: RobotsDottxtRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   ApiCashfreeWebhookRoute: ApiCashfreeWebhookRoute,
+  ApiIgRepliesRoute: ApiIgRepliesRoute,
   ApiRazorpayWebhookRoute: ApiRazorpayWebhookRoute,
   ApiStopRemindersRoute: ApiStopRemindersRoute,
   OrderCodeRoute: OrderCodeRoute,
