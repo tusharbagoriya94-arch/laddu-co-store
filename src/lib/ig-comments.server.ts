@@ -20,7 +20,7 @@ import { secret } from "./secrets.server";
 //                    instagram_basic, instagram_manage_comments, instagram_manage_engagement,
 //                    pages_show_list, pages_read_engagement.
 //   IG_USER_ID       optional. Found automatically from the token if not set.
-//   IG_AUTOREPLY     optional. "off" pauses everything; "like" = like only, no replies.
+//   IG_AUTOREPLY     optional. "off" pauses everything; "like" = like only; "reply" = reply only (no likes).
 
 const GRAPH = "https://graph.facebook.com/v27.0";
 const LOOKBACK_DAYS = 7; // comments older than this are never touched
@@ -186,6 +186,7 @@ function mode() {
   const m = secret("IG_AUTOREPLY").toLowerCase();
   if (m === "off") return "off";
   if (m === "like") return "like";
+  if (m === "reply") return "reply";
   return "on";
 }
 
@@ -228,43 +229,51 @@ export async function runCommentBot(): Promise<RunSummary> {
         const done = await DB.prepare("SELECT id FROM ig_comments WHERE id = ?").bind(c.id).first();
         if (done) continue;
         if (Date.parse(c.timestamp) < cutoff) continue;
-        if ((summary.liked ?? 0) >= MAX_LIKES_PER_RUN || (summary.replied ?? 0) >= MAX_REPLIES_PER_RUN) {
+        if ((summary.liked ?? 0) + (summary.errors?.length ?? 0) >= MAX_LIKES_PER_RUN || (summary.replied ?? 0) >= MAX_REPLIES_PER_RUN) {
           allDone = false; // pick up the rest on the next run
           break;
         }
         summary.newComments!++;
         const text = c.text ?? "";
         const username = c.username ?? "";
-        let cat = categorize(text, username, acct.username);
+        const cat = categorize(text, username, acct.username);
         const alreadyReplied = (c.replies?.data ?? []).some((r) => (r.username ?? "").toLowerCase() === acct.username.toLowerCase());
         let liked = 0;
         let replyText = "";
         let replyId = "";
         let error = "";
 
-        try {
-          if (cat !== "own" && cat !== "spam" && cat !== "negative") {
+        // Like and reply are tried separately, so a missing like permission never blocks the reply.
+        if (cat !== "own" && cat !== "spam" && cat !== "negative" && mode() !== "reply") {
+          try {
             await graph(`/${acct.id}/likes`, token, { method: "POST", params: { comment_id: c.id } });
             liked = 1;
             summary.liked!++;
-            await sleep(PAUSE_MS);
+          } catch (e) {
+            error = `like: ${String((e as Error).message ?? e)}`.slice(0, 300);
+            summary.errors!.push(error);
           }
-          if (cat in REPLIES && !alreadyReplied && mode() === "on") {
+          await sleep(PAUSE_MS);
+        }
+        if (cat in REPLIES && !alreadyReplied && mode() !== "like") {
+          try {
             replyText = pickReply(cat as keyof typeof REPLIES, c.id, usedOnPost);
             const r = await graph<{ id: string }>(`/${c.id}/replies`, token, { method: "POST", params: { message: replyText } });
             replyId = r.id;
             usedOnPost.add(replyText);
             summary.replied!++;
-            await sleep(PAUSE_MS);
+          } catch (e) {
+            const msg = `reply: ${String((e as Error).message ?? e)}`.slice(0, 300);
+            error = error ? `${error} | ${msg}` : msg;
+            summary.errors!.push(msg);
+            replyText = "";
+            allDone = false;
           }
-          if (cat === "negative") {
-            summary.flagged!++;
-            flaggedForEmail.push({ username, text, permalink: m.permalink ?? "" });
-          }
-        } catch (e) {
-          error = String((e as Error).message ?? e).slice(0, 300);
-          summary.errors!.push(error);
-          allDone = false;
+          await sleep(PAUSE_MS);
+        }
+        if (cat === "negative") {
+          summary.flagged!++;
+          flaggedForEmail.push({ username, text, permalink: m.permalink ?? "" });
         }
 
         await DB.prepare(

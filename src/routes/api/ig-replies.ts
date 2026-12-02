@@ -63,7 +63,7 @@ export const Route = createFileRoute("/api/ig-replies")({
         const mode = secret("IG_AUTOREPLY").toLowerCase() || "on";
         const { comments, runs } = await recentActivity(DB);
         const status = igReady()
-          ? `<p class="ok">✔ Token laga hua hai · mode: <b>${esc(mode)}</b> (on = like + reply, like = sirf like, off = band)</p>`
+          ? `<p class="ok">✔ Token laga hua hai · mode: <b>${esc(mode)}</b> (on = like + reply, like = sirf like, reply = sirf reply, off = band)</p>`
           : `<p class="bad">✘ IG_ACCESS_TOKEN abhi Cloudflare mein nahi dala gaya. Bot band hai.</p>`;
         const runRows = runs
           .map((r) => `<tr><td>${esc(r.created_at)} UTC</td><td><pre>${esc(r.summary)}</pre></td></tr>`)
