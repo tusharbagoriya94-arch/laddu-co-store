@@ -25,16 +25,26 @@ import { secret } from "./secrets.server";
 const GRAPH = "https://graph.facebook.com/v27.0";
 const LOOKBACK_DAYS = 7; // comments older than this are never touched
 const MAX_POSTS = 12; // latest posts checked each run
-const MAX_REPLIES_PER_RUN = 12;
+const MAX_REPLIES_PER_RUN = 6; // ~70 replies an hour at most, so it never looks like a spam burst
 const MAX_LIKES_PER_RUN = 25;
-const PAUSE_MS = 1200; // Meta locks the account for 1 h after 50 like calls in 5 s; stay far below
+const PAUSE_MS = 3000; // Meta locks the account for 1 h after 50 like calls in 5 s; stay far below
 
 export { IG_SQL } from "./ig-schema";
 
 // ---------- reply wording (no prices, no "prasad", no claims) ----------
-type Category = "devotional" | "praise" | "number" | "question" | "default" | "order" | "negative" | "spam" | "own";
+type Category = "live" | "timing" | "devotional" | "praise" | "number" | "question" | "default" | "order" | "negative" | "spam" | "own";
 
-const REPLIES: Record<"devotional" | "praise" | "number" | "question" | "default", string[]> = {
+const REPLIES: Record<"live" | "timing" | "devotional" | "praise" | "number" | "question" | "default", string[]> = {
+  // Questions about live darshan (Ad 42 tip 5). Source: utsav.gov.in (Ministry of Tourism).
+  live: [
+    "YouTube par \"Shri Sanwaliya Seth Mandir Mandal\" search kijiye, wahan live darshan hote hain 🙏",
+    "Live darshan ke liye YouTube par Shri Sanwaliya Seth Mandir Mandal ka channel dekhiye 🙏 Jai Shri Sanwariya Seth",
+  ],
+  // Darshan timing questions (Ad 42 tip 2). Source: utsav.gov.in, Incredible India.
+  timing: [
+    "Darshan: subah 5:30 se dopahar 12 baje tak, aur dopahar 2:30 se raat 11 baje tak 🙏 (tyohar par samay badal sakta hai)",
+    "Mangla aarti subah 5:30 baje. Darshan subah 5:30–12 aur dopahar 2:30–raat 11 baje 🙏",
+  ],
   devotional: [
     "Jai Shri Sanwariya Seth 🙏",
     "Jai ho Seth ji ki 🙏✨",
@@ -72,11 +82,15 @@ const NEGATIVE_WORDS = [
   "fake", "fraud", "scam", "bekar", "bakwas", "ghatiya", "worst", "kharab", "refund", "complaint", "problem",
   "nahi aaya", "nahi mila", "nhi aaya", "nhi mila", "late", "dhokha", "chor", "loot", "cheat", "galat", "wrong",
   "jhooth", "jhoot", "bewakoof", "pakhand", "andhvishwas", "business bana", "dhanda",
+  "बेकार", "बकवास", "घटिया", "फर्जी", "फ़र्ज़ी", "नकली", "धोखा", "चोर", "लूट", "झूठ", "पाखंड", "धंधा", "नहीं आया", "नहीं मिला",
 ];
 const SPAM_WORDS = ["http", "www.", ".com", ".in/", "promote", "promotion", "followers", "dm for", "dm me", "collab", "earn", "crypto", "giveaway", "check my", "check out my"];
 const DEVOTIONAL_WORDS = ["jai", "jay", "जय", "sanwar", "sanwal", "saanwar", "sawariya", "sawaliya", "सांवर", "सांवल", "seth", "सेठ", "radhe", "radhey", "krishna", "kanha", "shyam", "ram ram", "🙏", "hare"];
-const PRAISE_WORDS = ["nice", "good", "great", "wow", "wah", "waah", "badhiya", "badiya", "accha", "achha", "acha", "sundar", "mast", "beautiful", "awesome", "love", "superb", "jabardast", "zabardast", "best", "osm", "❤", "😍", "👌", "👍", "🔥", "💯", "♥", "🥰", "😊"];
-const QUESTION_WORDS = ["?", "kab", "kaha", "kahan", "kitna", "kitne", "kya ", "kaun", "kaunsa", "timing", "samay", "kaise"];
+const PRAISE_WORDS = ["kya baat", "nice", "good", "great", "wow", "wah", "waah", "badhiya", "badiya", "accha", "achha", "acha", "sundar", "mast", "beautiful", "awesome", "love", "superb", "jabardast", "zabardast", "best", "osm", "❤", "😍", "👌", "👍", "🔥", "💯", "♥", "🥰", "😊"];
+const QUESTION_WORDS = ["?", "kab", "kaha", "kahan", "kitna", "kitne", "kya", "kaun", "kaunsa", "kis", "timing", "samay", "kaise",
+  "क्या", "कब", "कहाँ", "कहां", "कैसे", "कितना", "कितने", "कौन", "किस", "किधर"];
+const LIVE_WORDS = ["live", "youtube", "channel", "लाइव", "यूट्यूब", "चैनल"];
+const TIMING_WORDS = ["timing", "time", "samay", "aarti", "arti", "khulta", "khulte", "band hota", "समय", "टाइम", "आरती", "खुलता", "खुलते"];
 
 // Latin words match whole words only ("late" must not match "chocolate", "earn" not "learn");
 // Hindi script, emoji and symbols match anywhere.
@@ -93,10 +107,13 @@ export function categorize(raw: string, username: string, ownUsername: string): 
   if (has(text, NEGATIVE_WORDS)) return "negative";
   if (has(text, ORDER_WORDS)) return "order";
   if (/^\s*(no\.?\s*|number\s*|#)?[1-5]\s*$/.test(raw.toLowerCase())) return "number";
+  const asks = has(text, QUESTION_WORDS);
+  if (asks && has(text, LIVE_WORDS)) return "live";
+  if (asks && has(text, TIMING_WORDS)) return "timing";
   if (has(text, DEVOTIONAL_WORDS)) return "devotional";
   if (has(text, PRAISE_WORDS)) return "praise";
   if (!/[a-zऀ-ॿ]/i.test(raw)) return "praise"; // emoji-only
-  if (has(text, QUESTION_WORDS)) return "question";
+  if (asks) return "question";
   return "default";
 }
 

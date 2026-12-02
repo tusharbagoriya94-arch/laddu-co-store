@@ -13,6 +13,8 @@ function esc(s: unknown) {
 }
 
 const CAT_LABEL: Record<string, string> = {
+  live: "Live darshan sawal",
+  timing: "Darshan samay sawal",
   devotional: "Bhakti",
   praise: "Taareef",
   number: "Number",
