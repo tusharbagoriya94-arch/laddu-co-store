@@ -245,6 +245,7 @@ export type ResumeData =
       ok: true;
       code: string;
       cart: Record<string, number>;
+      coupon: string;
       customer: { name: string; phone: string; email: string; address: string; city: string; state: string; pin: string; giftMessage: string };
     }
   | { ok: false; reason: "not_found" | "paid"; orderUrl?: string };
@@ -271,6 +272,7 @@ export async function loadResume(DB: D1Database, code: string, token: string): P
     ok: true,
     code: row.code,
     cart,
+    coupon: row.coupon_code ?? "",
     customer: {
       name: row.name,
       phone: row.phone,

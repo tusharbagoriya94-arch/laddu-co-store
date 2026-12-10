@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { Page } from "../components/shell";
-import { BUSINESS, DELIVERY_FEE, FREE_DELIVERY_FROM, INDEPENDENT_LINE, RAJASTHAN_ONLY, RECIPE_NOTE, rs } from "../lib/store";
+import { BUSINESS, COUPON_MIN_ORDER, COUPON_OFF, DELIVERY_FEE, FREE_DELIVERY_FROM, INDEPENDENT_LINE, RAJASTHAN_ONLY, RECIPE_NOTE, rs } from "../lib/store";
 
 export const Route = createFileRoute("/policies")({
   head: () => ({
@@ -64,6 +64,7 @@ function Policies() {
           <ul>
             <li>Prices are in Indian Rupees and include all applicable taxes. The total, including delivery, is shown before you pay.</li>
             <li>An order is confirmed only after successful payment. If an item becomes unavailable, we will refund it in full.</li>
+            <li>Creator codes: a code shared by one of our creator partners gives {rs(COUPON_OFF)} off when the products total is {rs(COUPON_MIN_ORDER)} or more. Each customer (mobile number or email) can use a creator code only once. Codes cannot be combined, exchanged for cash or applied after payment. Creators who share a code are paid partners of LADDU.CO.</li>
             <li>Product size and shape can vary slightly from piece to piece. Every pack carries the batch number, manufacturing and best-before dates, ingredients, allergens and nutrition information.</li>
             <li>{INDEPENDENT_LINE}</li>
             <li>{RECIPE_NOTE}</li>

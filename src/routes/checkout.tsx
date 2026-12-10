@@ -2,9 +2,23 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import { Page, ProductArt, QtyStepper } from "../components/shell";
-import { confirmPayment, getResumeOrder, startCheckout } from "../lib/api/checkout.functions";
-import { useCart } from "../lib/cart";
-import { BUSINESS, FREE_DELIVERY_FROM, PRODUCTS, RAJASTHAN_ONLY, STATES, deliveryLabel, isRajasthanPin, normalizePhone, rs } from "../lib/store";
+import { applyCoupon, confirmPayment, getResumeOrder, startCheckout } from "../lib/api/checkout.functions";
+import { savedRefCode, useCart } from "../lib/cart";
+import {
+  BUSINESS,
+  COUPON_MIN_ORDER,
+  COUPON_OFF,
+  FREE_DELIVERY_FROM,
+  PRODUCTS,
+  RAJASTHAN_ONLY,
+  STATES,
+  deliveryLabel,
+  isRajasthanPin,
+  normalizeCode,
+  normalizePhone,
+  priceCart,
+  rs,
+} from "../lib/store";
 
 type Via = "e1" | "e2" | "wa";
 const VIAS: Via[] = ["e1", "e2", "wa"];
@@ -133,8 +147,10 @@ function Field({
   );
 }
 
+type Applied = { code: string; off: number; creatorName: string };
+
 function Checkout() {
-  const { cart, ready, priced, setQty, clear } = useCart();
+  const { cart, ready, priced: basePriced, setQty, clear } = useCart();
   const navigate = useNavigate();
   const [form, setForm] = useState<Form>(EMPTY);
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({});
@@ -146,6 +162,57 @@ function Checkout() {
   const [resumeNote, setResumeNote] = useState<{ kind: "filled" | "paid"; code: string; orderUrl?: string } | null>(null);
   const resumeTried = useRef(false);
   const [resumeLoading, setResumeLoading] = useState(Boolean(search.resume && search.t));
+
+  // Creator code: typed in, or carried in from a ladduco.in/?ref=CODE link.
+  const [couponInput, setCouponInput] = useState("");
+  const [applied, setApplied] = useState<Applied | null>(null);
+  const [couponMsg, setCouponMsg] = useState("");
+  const [couponBusy, setCouponBusy] = useState(false);
+  const [autoCode, setAutoCode] = useState("");
+  const eligible = basePriced.itemsTotal >= COUPON_MIN_ORDER;
+  const priced = applied && eligible ? priceCart(cart, applied.off) : basePriced;
+
+  useEffect(() => {
+    if (!ready) return;
+    const ref = savedRefCode();
+    if (ref) {
+      setCouponInput((v) => v || ref);
+      setAutoCode((v) => v || ref);
+    }
+  }, [ready]);
+
+  async function tryCoupon(raw: string, quiet = false) {
+    const code = normalizeCode(raw);
+    if (!code) {
+      if (!quiet) setCouponMsg("Code daaliye.");
+      return;
+    }
+    setCouponBusy(true);
+    try {
+      const r = await applyCoupon({ data: { code, cart: cart as Record<string, number>, phone: form.phone, email: form.email } });
+      if (r.ok) {
+        setApplied({ code: r.code, off: r.off, creatorName: r.creatorName });
+        setCouponInput(r.code);
+        setCouponMsg("");
+      } else if (!quiet) {
+        setApplied(null);
+        setCouponMsg(r.message);
+      }
+    } catch {
+      if (!quiet) setCouponMsg("Code check nahi ho paya. Dobara try kariye.");
+    } finally {
+      setCouponBusy(false);
+    }
+  }
+
+  // A code from a ?ref= link (or a reminder link) is applied by itself once the order reaches the minimum.
+  useEffect(() => {
+    if (!ready || !autoCode || applied || couponBusy || !eligible) return;
+    const code = autoCode;
+    setAutoCode("");
+    void tryCoupon(code, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, autoCode, applied, eligible]);
 
   // Reminder link: put the earlier order's items and details back in.
   useEffect(() => {
@@ -162,6 +229,10 @@ function Checkout() {
             if (q) setQty(p.id, q);
           }
           setForm({ ...r.customer, state: r.customer.state || EMPTY.state });
+          if (r.coupon) {
+            setCouponInput(r.coupon);
+            setAutoCode(r.coupon);
+          }
           setResumed({ code: r.code, token, via: search.src ?? "e1" });
           setResumeNote({ kind: "filled", code: r.code });
         } else if (r.reason === "paid") {
@@ -212,11 +283,18 @@ function Checkout() {
             giftMessage: form.giftMessage.trim(),
           },
           origin: window.location.origin,
+          ...(applied && eligible ? { coupon: applied.code } : {}),
           ...(resumed ? { resume: resumed } : {}),
         },
       });
       if (!res.ok) {
-        setMessage(res.message);
+        if (res.code === "coupon") {
+          setApplied(null);
+          setCouponMsg(res.message);
+          setMessage(`${res.message} Code hata diya hai, ab "Pay" dabaiye.`);
+        } else {
+          setMessage(res.message);
+        }
         setBusy(false);
         return;
       }
@@ -406,7 +484,62 @@ function Checkout() {
                   </li>
                 ))}
               </ul>
+              <div className="coupon-box">
+                {applied ? (
+                  <div className={eligible ? "coupon-on" : "coupon-on coupon-wait"}>
+                    <span>
+                      <b>{applied.code}</b>{" "}
+                      {eligible
+                        ? `lag gaya: ${rs(applied.off)} off`
+                        : `${rs(COUPON_MIN_ORDER)} ke order par lagega (${rs(COUPON_MIN_ORDER - basePriced.itemsTotal)} aur jodiye)`}
+                    </span>
+                    <button
+                      type="button"
+                      className="coupon-x"
+                      aria-label="Code hataiye"
+                      onClick={() => {
+                        setApplied(null);
+                        setCouponMsg("");
+                      }}
+                    >
+                      ×
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <label htmlFor="f-coupon">Creator code (optional)</label>
+                    <div className="coupon-row">
+                      <input
+                        id="f-coupon"
+                        value={couponInput}
+                        placeholder="Jaise SETHJI-RAHUL"
+                        autoCapitalize="characters"
+                        onChange={(e) => {
+                          setCouponInput(e.target.value.toUpperCase());
+                          setCouponMsg("");
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            void tryCoupon(couponInput);
+                          }
+                        }}
+                      />
+                      <button type="button" className="btn-line small" disabled={couponBusy} onClick={() => void tryCoupon(couponInput)}>
+                        {couponBusy ? "..." : "Lagaiye"}
+                      </button>
+                    </div>
+                    {couponMsg ? <p className="coupon-msg" role="alert">{couponMsg}</p> : null}
+                    {!couponMsg && !eligible ? (
+                      <p className="coupon-hint">{rs(COUPON_MIN_ORDER)} ya usse zyada ke order par creator code se {rs(COUPON_OFF)} off.</p>
+                    ) : null}
+                  </>
+                )}
+              </div>
               <div className="summary-row"><span>Products</span><span>{rs(priced.itemsTotal)}</span></div>
+              {priced.discount > 0 ? (
+                <div className="summary-row discount-row"><span>Creator code {applied?.code}</span><span>−{rs(priced.discount)}</span></div>
+              ) : null}
               <div className="summary-row"><span>Delivery</span><span>{deliveryLabel(priced.delivery)}</span></div>
               {priced.itemsTotal > 0 && priced.delivery > 0 ? (
                 <p className="free-hint">{rs(FREE_DELIVERY_FROM - priced.itemsTotal)} ka aur saaman jodiye, delivery free ho jaayegi.</p>

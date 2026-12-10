@@ -120,6 +120,9 @@ function OrderPage() {
                   <span>{rs(l.sub)}</span>
                 </li>
               ))}
+              {o.discount > 0 ? (
+                <li className="order-discount"><span>Creator code {o.couponCode}</span><span>−{rs(o.discount)}</span></li>
+              ) : null}
               <li><span>Delivery</span><span>{o.delivery === 0 ? "Free" : rs(o.delivery)}</span></li>
               <li className="order-total"><span>Total</span><span>{rs(o.total)}</span></li>
             </ul>

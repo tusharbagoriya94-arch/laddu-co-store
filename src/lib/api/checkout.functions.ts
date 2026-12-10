@@ -6,6 +6,7 @@ import { cashfreeMode, cashfreePaidPaymentId, cashfreeReady, createCashfreeOrder
 import { activeGateway } from "../gateway.server";
 import { insertOrder, markPaid, type OrderRow } from "../orders.server";
 import { createRazorpayOrder, verifyPaymentSignature } from "../razorpay.server";
+import { checkCoupon, type CouponResult } from "../creators.server";
 import { loadResume, type ResumeData } from "../recovery.server";
 import { secret } from "../secrets.server";
 import {
@@ -43,6 +44,8 @@ const startSchema = z.object({
   cart: z.record(z.string(), z.number().int().min(0).max(MAX_QTY)),
   customer: customerSchema,
   origin: z.string().max(200).optional(),
+  // Creator (influencer) code typed or carried in from a ?ref= link.
+  coupon: z.string().max(40).optional(),
   // Set when the customer came from a "Dobara pay karein" reminder link.
   resume: z
     .object({ code: z.string().max(40), token: z.string().max(64), via: z.enum(["e1", "e2", "wa"]) })
@@ -56,7 +59,7 @@ export const startCheckout = createServerFn({ method: "POST" })
     if (!DB) return fail("db_off", "Store abhi setup ho raha hai. Thodi der baad try kariye.");
 
     const cart = sanitizeCart(data.cart);
-    const priced = priceCart(cart);
+    let priced = priceCart(cart);
     if (priced.itemsTotal <= 0) return fail("empty", "Cart khaali hai. Pehle koi product chuniye.");
 
     const c = data.customer;
@@ -67,6 +70,13 @@ export const startCheckout = createServerFn({ method: "POST" })
     if (!STATES.includes(c.state)) return fail("state", "Rajya chuniye.");
     if (RAJASTHAN_ONLY && (!isRajasthanPin(c.pin) || c.state !== "Rajasthan")) {
       return fail("area", "Abhi online delivery sirf Rajasthan mein ho rahi hai. Jaldi hi poore India mein shuru karenge.");
+    }
+    let coupon: Extract<CouponResult, { ok: true }> | null = null;
+    if (data.coupon && data.coupon.trim()) {
+      const cr = await checkCoupon(DB, data.coupon, priced.itemsTotal, { phone, email: c.email });
+      if (!cr.ok) return fail("coupon", cr.message);
+      coupon = cr;
+      priced = priceCart(cart, cr.off);
     }
     const gateway = activeGateway();
     if (!gateway) {
@@ -86,6 +96,9 @@ export const startCheckout = createServerFn({ method: "POST" })
       state: c.state,
       pin: c.pin,
       gift_message: c.giftMessage ?? "",
+      coupon_code: coupon?.code ?? "",
+      discount: priced.discount,
+      commission: coupon?.commission ?? 0,
     });
 
     if (data.resume) {
@@ -184,6 +197,8 @@ export type PublicOrder = {
   status: string;
   items: PricedLine[];
   itemsTotal: number;
+  discount: number;
+  couponCode: string;
   delivery: number;
   total: number;
   name: string;
@@ -236,6 +251,8 @@ export const getPublicOrder = createServerFn({ method: "GET" })
         status: row.status,
         items,
         itemsTotal: row.items_total,
+        discount: row.discount ?? 0,
+        couponCode: row.coupon_code ?? "",
         delivery: row.delivery,
         total: row.total,
         name: row.name,
@@ -261,4 +278,26 @@ export const getResumeOrder = createServerFn({ method: "POST" })
     const { DB } = bindings();
     if (!DB) return { ok: false, reason: "not_found" };
     return loadResume(DB, data.code, data.t);
+  });
+
+// Checkout page "Apply" button: checks a creator code before payment.
+export const applyCoupon = createServerFn({ method: "POST" })
+  .inputValidator(
+    z.object({
+      code: z.string().max(40),
+      cart: z.record(z.string(), z.number().int().min(0).max(MAX_QTY)),
+      phone: z.string().max(16).optional(),
+      email: z.string().max(120).optional(),
+    }),
+  )
+  .handler(async ({ data }): Promise<CouponResult> => {
+    const { DB } = bindings();
+    if (!DB) return { ok: false, code: "", message: "Store abhi setup ho raha hai." };
+    const priced = priceCart(sanitizeCart(data.cart));
+    const phone = normalizePhone(data.phone ?? "");
+    const email = (data.email ?? "").trim().toLowerCase();
+    return checkCoupon(DB, data.code, priced.itemsTotal, {
+      phone: /^[6-9]\d{9}$/.test(phone) ? phone : "",
+      email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : "",
+    });
   });

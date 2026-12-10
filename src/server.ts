@@ -4,6 +4,7 @@ import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { applySecurityHeaders } from "./lib/security-headers.server";
 import { IG_SQL } from "./lib/ig-schema";
+import { CREATOR_ORDER_COLUMNS, CREATOR_SQL } from "./lib/creator-schema";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -44,11 +45,12 @@ function ensureSchema(env: unknown) {
       for (const sql of SCHEMA) await db.prepare(sql).run();
       const { results } = await db.prepare("PRAGMA table_info(orders)").all<{ name: string }>();
       const have = new Set((results ?? []).map((c) => c.name));
-      for (const [name, type] of EXTRA_COLUMNS) {
+      for (const [name, type] of [...EXTRA_COLUMNS, ...CREATOR_ORDER_COLUMNS]) {
         if (!have.has(name)) await db.prepare(`ALTER TABLE orders ADD COLUMN ${name} ${type}`).run();
       }
       for (const sql of EXTRA_SQL) await db.prepare(sql).run();
       for (const sql of IG_SQL) await db.prepare(sql).run();
+      for (const sql of CREATOR_SQL) await db.prepare(sql).run();
     })().catch((e) => {
       schemaReady = undefined;
       console.error("schema setup failed", e);

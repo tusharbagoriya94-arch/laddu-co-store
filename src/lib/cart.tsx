@@ -1,8 +1,23 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
-import { MAX_QTY, priceCart, sanitizeCart, type Cart, type ProductId } from "./store";
+import { MAX_QTY, normalizeCode, priceCart, sanitizeCart, type Cart, type ProductId } from "./store";
 
 const KEY = "ladduco-cart-v1";
+const REF_KEY = "ladduco-ref-v1";
+const REF_DAYS = 30;
+
+/** Creator code saved from a ladduco.in/?ref=CODE link (kept 30 days in this browser). */
+export function savedRefCode(): string {
+  try {
+    const raw = window.localStorage.getItem(REF_KEY);
+    if (!raw) return "";
+    const v = JSON.parse(raw) as { code?: string; until?: number };
+    if (!v.code || !v.until || v.until < Date.now()) return "";
+    return normalizeCode(v.code);
+  } catch {
+    return "";
+  }
+}
 
 type CartCtx = {
   cart: Cart;
@@ -21,6 +36,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
+    // ladduco.in/?ref=SETHJI-RAHUL: remember the creator code for the checkout page.
+    try {
+      const ref = normalizeCode(new URLSearchParams(window.location.search).get("ref") ?? "");
+      if (ref.length >= 3) {
+        window.localStorage.setItem(REF_KEY, JSON.stringify({ code: ref, until: Date.now() + REF_DAYS * 86400000 }));
+      }
+    } catch {
+      // storage unavailable: the customer can still type the code
+    }
     try {
       const raw = window.localStorage.getItem(KEY);
       if (raw) setCart(sanitizeCart(JSON.parse(raw)));

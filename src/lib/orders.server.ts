@@ -31,6 +31,10 @@ export type OrderRow = {
   created_at: string;
   paid_at: string | null;
   shipped_at: string | null;
+  coupon_code: string;
+  discount: number;
+  commission: number;
+  commission_paid_at: string | null;
 };
 
 function istYmd() {
@@ -60,6 +64,9 @@ export type NewOrder = {
   state: string;
   pin: string;
   gift_message: string;
+  coupon_code: string;
+  discount: number;
+  commission: number;
 };
 
 // Inserts a pending order with a readable code like LC-261116-03.
@@ -76,12 +83,13 @@ export async function insertOrder(DB: D1Database, o: NewOrder) {
     try {
       await DB.prepare(
         `INSERT INTO orders (code, view_token, status, items_json, items_total, delivery, total,
-          name, phone, email, address, city, state, pin, gift_message)
-         VALUES (?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          name, phone, email, address, city, state, pin, gift_message, coupon_code, discount, commission)
+         VALUES (?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
         .bind(
           code, token, JSON.stringify(o.items), o.items_total, o.delivery, o.total,
           o.name, o.phone, o.email, o.address, o.city, o.state, o.pin, o.gift_message,
+          o.coupon_code, o.discount, o.commission,
         )
         .run();
       return { code, token };
@@ -111,6 +119,8 @@ export function toEmailOrder(row: OrderRow): OrderForEmail {
     gift_message: row.gift_message,
     items,
     items_total: row.items_total,
+    discount: row.discount ?? 0,
+    coupon_code: row.coupon_code ?? "",
     delivery: row.delivery,
     total: row.total,
     rzp_payment_id: row.rzp_payment_id,

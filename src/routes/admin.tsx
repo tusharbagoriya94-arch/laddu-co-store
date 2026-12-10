@@ -3,16 +3,21 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { Wordmark } from "../components/shell";
 import {
+  adminCreatorOrders,
+  adminListCreators,
   adminListOrders,
   adminLogin,
+  adminMarkCommissionPaid,
   adminMarkContacted,
   adminRecovery,
+  adminSaveCreator,
   adminUpdateOrder,
   type AdminOrder,
+  type CreatorStats,
   type RecoveryItem,
   type RecoveryStats,
 } from "../lib/api/admin.functions";
-import { STATUS_LABEL, rs } from "../lib/store";
+import { COUPON_COMMISSION, COUPON_MIN_ORDER, COUPON_OFF, STATUS_LABEL, normalizeCode, rs } from "../lib/store";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({ meta: [{ title: "Orders | LADDU.CO" }, { name: "robots", content: "noindex, nofollow" }] }),
@@ -34,7 +39,7 @@ function Admin() {
   const [setup, setSetup] = useState<Setup | null>(null);
   const [error, setError] = useState("");
   const [orders, setOrders] = useState<AdminOrder[]>([]);
-  const [show, setShow] = useState<"active" | "all" | "recover">("active");
+  const [show, setShow] = useState<"active" | "all" | "recover" | "creators">("active");
   const [loading, setLoading] = useState(false);
 
   const login = useCallback(async (pw: string) => {
@@ -61,7 +66,7 @@ function Admin() {
   }, [login]);
 
   const load = useCallback(async () => {
-    if (show === "recover") return;
+    if (show === "recover" || show === "creators") return;
     setLoading(true);
     const res = await adminListOrders({ data: { password, show } });
     setLoading(false);
@@ -145,8 +150,9 @@ function Admin() {
             <button type="button" className={show === "active" ? "on" : ""} onClick={() => setShow("active")}>Paid orders</button>
             <button type="button" className={show === "all" ? "on" : ""} onClick={() => setShow("all")}>Sab (unpaid bhi)</button>
             <button type="button" className={show === "recover" ? "on" : ""} onClick={() => setShow("recover")}>Payment adhoore</button>
+            <button type="button" className={show === "creators" ? "on" : ""} onClick={() => setShow("creators")}>Creators</button>
           </div>
-          {show !== "recover" ? (
+          {show !== "recover" && show !== "creators" ? (
             <button type="button" className="btn-line small" onClick={() => void load()} disabled={loading}>
               {loading ? "Loading..." : "Refresh"}
             </button>
@@ -155,6 +161,8 @@ function Admin() {
         {error ? <p className="form-message" role="alert">{error}</p> : null}
         {show === "recover" ? (
           <RecoveryView password={password} />
+        ) : show === "creators" ? (
+          <CreatorsView password={password} />
         ) : (
           <>
             {orders.length === 0 && !loading ? <p className="muted">Abhi koi order nahi hai.</p> : null}
@@ -219,8 +227,15 @@ function OrderCard({ order, password, onSaved }: { order: AdminOrder; password: 
                 {order.items.map((l, i) => (
                   <li key={i}>{l.qty} × {l.name} ({l.pack}) = {rs(l.sub)}</li>
                 ))}
+                {order.discount > 0 ? <li>Creator code {order.coupon_code}: −{rs(order.discount)}</li> : null}
                 <li>Delivery {rs(order.delivery)}</li>
               </ul>
+              {order.coupon_code ? (
+                <p className="muted small">
+                  Creator code <b>{order.coupon_code}</b> · commission {rs(order.commission)}
+                  {order.commission_paid_at ? ` (paid ${istTime(order.commission_paid_at)})` : order.status === "delivered" ? " (dena baaki)" : " (delivery ke baad)"}
+                </p>
+              ) : null}
               {order.gift_message ? <p><small>Gift message:</small> {order.gift_message}</p> : null}
             </div>
             <div>
@@ -412,6 +427,283 @@ function RecoveryCard({ item: r, password, onChange }: { item: RecoveryItem; pas
           <button type="button" className="btn-line small" disabled={busy} onClick={() => void toggle(true)}>Contact ho gaya ✓</button>
         )}
       </div>
+    </article>
+  );
+}
+
+// ---------- Creators (influencer codes) ----------
+
+const SITE = "https://ladduco.in";
+
+function monthLabel(ym: string) {
+  const [y, m] = ym.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleString("en-IN", { month: "short", year: "numeric", timeZone: "UTC" });
+}
+
+type CreatorForm = {
+  id?: number;
+  code: string;
+  name: string;
+  instagram: string;
+  phone: string;
+  email: string;
+  upi: string;
+  commission: string;
+  active: boolean;
+  note: string;
+};
+
+const NEW_CREATOR: CreatorForm = { code: "SETHJI-", name: "", instagram: "", phone: "", email: "", upi: "", commission: String(COUPON_COMMISSION), active: true, note: "" };
+
+function CreatorsView({ password }: { password: string }) {
+  const [list, setList] = useState<CreatorStats[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [form, setForm] = useState<CreatorForm | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    const res = await adminListCreators({ data: { password } });
+    setLoading(false);
+    if (!res.ok) {
+      setError(res.message);
+      return;
+    }
+    setList(res.creators);
+  }, [password]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const due = list.reduce((s, c) => s + c.due, 0);
+  const sales = list.reduce((s, c) => s + c.sales, 0);
+  const orders = list.reduce((s, c) => s + c.paidOrders, 0);
+
+  return (
+    <>
+      <div className="admin-stats">
+        <div><small>Creator codes se orders</small><b>{orders}</b></div>
+        <div><small>Unki total sale</small><b>{rs(sales)}</b></div>
+        <div><small>Commission dena baaki</small><b>{rs(due)}</b></div>
+      </div>
+      <p className="recover-help">
+        Har creator ka apna code hota hai. Customer ko {rs(COUPON_OFF)} off milta hai jab products {rs(COUPON_MIN_ORDER)} ya usse zyada ke hon; ek customer
+        (mobile ya email) code sirf ek baar use kar sakta hai. Creator ko commission sirf <b>Delivered</b> orders par banta hai. Creator ko apna link
+        bhejiye: customer link se aaye toh code checkout par apne aap lag jaata hai (30 din tak). Mahine ke end mein UPI se payment bhejiye aur
+        &quot;Commission paid&quot; dabaiye.
+      </p>
+      <div className="admin-tools">
+        <button type="button" className="pay-btn small-btn" onClick={() => setForm({ ...NEW_CREATOR })}>+ Naya creator</button>
+        <button type="button" className="btn-line small" onClick={() => void load()} disabled={loading}>{loading ? "Loading..." : "Refresh"}</button>
+      </div>
+      {error ? <p className="form-message" role="alert">{error}</p> : null}
+      {form ? <CreatorEditor password={password} initial={form} onClose={() => setForm(null)} onSaved={load} /> : null}
+      {!loading && list.length === 0 && !form ? <p className="muted">Abhi koi creator nahi hai. &quot;+ Naya creator&quot; se pehla code banaiye.</p> : null}
+      <div className="admin-list">
+        {list.map((c) => (
+          <CreatorCard
+            key={c.id}
+            c={c}
+            password={password}
+            onEdit={() =>
+              setForm({
+                id: c.id,
+                code: c.code,
+                name: c.name,
+                instagram: c.instagram,
+                phone: c.phone,
+                email: c.email,
+                upi: c.upi,
+                commission: String(c.commission),
+                active: Boolean(c.active),
+                note: c.note,
+              })
+            }
+            onChange={load}
+          />
+        ))}
+      </div>
+    </>
+  );
+}
+
+function CreatorEditor({ password, initial, onClose, onSaved }: { password: string; initial: CreatorForm; onClose: () => void; onSaved: () => Promise<void> }) {
+  const [f, setF] = useState<CreatorForm>(initial);
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  const set = (k: keyof CreatorForm) => (v: string | boolean) => setF((x) => ({ ...x, [k]: v }));
+
+  async function save() {
+    setBusy(true);
+    setMsg("Saving...");
+    const res = await adminSaveCreator({
+      data: {
+        password,
+        ...(f.id ? { id: f.id } : {}),
+        code: f.code,
+        name: f.name,
+        instagram: f.instagram,
+        phone: f.phone,
+        email: f.email,
+        upi: f.upi,
+        commission: Math.max(0, Math.round(Number(f.commission) || 0)),
+        active: f.active,
+        note: f.note,
+      },
+    });
+    setBusy(false);
+    if (!res.ok) {
+      setMsg(res.message);
+      return;
+    }
+    setMsg("");
+    onClose();
+    await onSaved();
+  }
+
+  return (
+    <div className="panel creator-editor">
+      <h2>{f.id ? "Creator badliye" : "Naya creator"}</h2>
+      <div className="admin-edit">
+        <div className="field">
+          <label htmlFor="cr-code">Code</label>
+          <input id="cr-code" value={f.code} onChange={(e) => set("code")(normalizeCode(e.target.value))} placeholder="SETHJI-RAHUL" />
+        </div>
+        <div className="field">
+          <label htmlFor="cr-name">Naam</label>
+          <input id="cr-name" value={f.name} onChange={(e) => set("name")(e.target.value)} />
+        </div>
+        <div className="field">
+          <label htmlFor="cr-ig">Instagram</label>
+          <input id="cr-ig" value={f.instagram} onChange={(e) => set("instagram")(e.target.value)} placeholder="@handle" />
+        </div>
+        <div className="field">
+          <label htmlFor="cr-comm">Commission per delivered order (₹)</label>
+          <input id="cr-comm" inputMode="numeric" value={f.commission} onChange={(e) => set("commission")(e.target.value.replace(/\D/g, ""))} />
+        </div>
+        <div className="field">
+          <label htmlFor="cr-phone">Mobile</label>
+          <input id="cr-phone" inputMode="numeric" value={f.phone} onChange={(e) => set("phone")(e.target.value)} />
+        </div>
+        <div className="field">
+          <label htmlFor="cr-email">Email</label>
+          <input id="cr-email" type="email" value={f.email} onChange={(e) => set("email")(e.target.value)} />
+        </div>
+        <div className="field">
+          <label htmlFor="cr-upi">UPI ID (payment ke liye)</label>
+          <input id="cr-upi" value={f.upi} onChange={(e) => set("upi")(e.target.value)} placeholder="naam@upi" />
+        </div>
+        <div className="field">
+          <label htmlFor="cr-active">Code chalu hai?</label>
+          <select id="cr-active" value={f.active ? "1" : "0"} onChange={(e) => set("active")(e.target.value === "1")}>
+            <option value="1">Haan, chalu</option>
+            <option value="0">Band</option>
+          </select>
+        </div>
+        <div className="field field-wide">
+          <label htmlFor="cr-note">Note (sirf aapke liye)</label>
+          <input id="cr-note" value={f.note} onChange={(e) => set("note")(e.target.value)} placeholder="Jaise: reel 15 Dec ko, box bheja 12 Dec" />
+        </div>
+        <div className="admin-save">
+          <button type="button" className="pay-btn" disabled={busy} onClick={() => void save()}>Save</button>
+          <button type="button" className="btn-line small" onClick={onClose}>Cancel</button>
+          {msg ? <span className="small">{msg}</span> : null}
+        </div>
+      </div>
+      <p className="muted small">
+        Mobile aur email isliye: creator apne hi code se order kare toh code nahi lagega. Code par ek bhi order aa jaaye toh code badla nahi ja sakta.
+      </p>
+    </div>
+  );
+}
+
+function CreatorCard({ c, password, onEdit, onChange }: { c: CreatorStats; password: string; onEdit: () => void; onChange: () => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const [orders, setOrders] = useState<{ code: string; name: string; city: string; status: string; total: number; discount: number; commission: number; commission_paid_at: string | null; paid_at: string | null }[] | null>(null);
+  const [msg, setMsg] = useState("");
+  const link = `${SITE}/?ref=${c.code}`;
+
+  async function toggle() {
+    const next = !open;
+    setOpen(next);
+    if (next && !orders) {
+      const res = await adminCreatorOrders({ data: { password, code: c.code } });
+      if (res.ok) setOrders(res.orders);
+    }
+  }
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(link);
+      setMsg("Link copy ho gaya");
+    } catch {
+      setMsg(link);
+    }
+  }
+
+  async function markPaid() {
+    if (!window.confirm(`${c.name} ko ${rs(c.due)} UPI se bhej diya? Saare delivered orders ka commission "paid" ho jayega.`)) return;
+    const res = await adminMarkCommissionPaid({ data: { password, code: c.code } });
+    if (!res.ok) {
+      setMsg(res.message);
+      return;
+    }
+    setMsg(`${res.orders} orders ka ${rs(res.amount)} paid mark ho gaya.`);
+    setOrders(null);
+    setOpen(false);
+    await onChange();
+  }
+
+  return (
+    <article className={c.active ? "recover-card" : "recover-card done"}>
+      <div className="recover-top">
+        <b>{c.code}</b>
+        <span>{c.name}{c.instagram ? ` · @${c.instagram}` : ""}</span>
+        <span className="muted small">{c.active ? "Chalu" : "Band"} · {rs(c.commission)}/order</span>
+        <span className="amt">{rs(c.due)} baaki</span>
+      </div>
+      <div className="recover-meta">
+        <span>Orders (paid): {c.paidOrders}</span>
+        <span>Delivered: {c.deliveredOrders}</span>
+        <span>Sale: {rs(c.sales)}</span>
+        <span>Commission bana: {rs(c.earned)}</span>
+        <span>Diya: {rs(c.paidOut)}</span>
+        {c.upi ? <span>UPI: {c.upi}</span> : null}
+      </div>
+      {c.months.length ? (
+        <div className="recover-meta">
+          {c.months.map((m) => (
+            <span key={m.month}>{monthLabel(m.month)}: {m.delivered} delivered · {rs(m.commission)}</span>
+          ))}
+        </div>
+      ) : null}
+      <div className="recover-meta"><span>Link: <a href={link} target="_blank" rel="noopener noreferrer">{link.replace("https://", "")}</a></span></div>
+      <div className="recover-actions">
+        <button type="button" className="btn-line small" onClick={() => void copy()}>Link copy</button>
+        <button type="button" className="btn-line small" onClick={onEdit}>Edit</button>
+        <button type="button" className="btn-line small" onClick={() => void toggle()}>{open ? "Orders chhupaiye" : "Orders dekhiye"}</button>
+        {c.due > 0 ? (
+          <button type="button" className="btn-line small" onClick={() => void markPaid()}>Commission paid ✓</button>
+        ) : null}
+        {msg ? <span className="small">{msg}</span> : null}
+      </div>
+      {open ? (
+        <ul className="creator-orders">
+          {!orders ? <li className="muted small">Loading...</li> : null}
+          {orders && orders.length === 0 ? <li className="muted small">Is code se abhi koi paid order nahi.</li> : null}
+          {orders?.map((o) => (
+            <li key={o.code}>
+              <span>{o.code}</span>
+              <span>{o.name}, {o.city}</span>
+              <span>{rs(o.total)}</span>
+              <span>{STATUS_LABEL[o.status] ?? o.status}</span>
+              <span>{o.status === "delivered" ? (o.commission_paid_at ? `${rs(o.commission)} paid` : `${rs(o.commission)} baaki`) : o.status === "cancelled" ? "—" : "delivery ke baad"}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </article>
   );
 }

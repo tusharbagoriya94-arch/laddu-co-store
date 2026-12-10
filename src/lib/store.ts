@@ -2,7 +2,7 @@
 // Prices are in rupees. The server recalculates every order from this file,
 // so a customer can never change a price from the browser.
 
-export type ProductId = "laddu" | "mathri" | "combo";
+export type ProductId = "laddu" | "mathri" | "combo" | "docombo";
 
 export type Product = {
   id: ProductId;
@@ -13,13 +13,14 @@ export type Product = {
   specs: [string, string][];
 };
 
-// Prices in rupees (MRP, incl. of all taxes). Set by Tushar, 6 Nov 2026.
+// Prices in rupees (MRP, incl. of all taxes). Set by Tushar on 6 Nov 2026; raised on 10 Dec 2026
+// (laddu 149 → 199, mathri 139 → 169, combo 259 → 349) and Do Combo added.
 export const PRODUCTS: Product[] = [
   {
     id: "laddu",
     name: "Laddu",
     pack: "1 laddu",
-    price: 149,
+    price: 199,
     desc: "Dheemi aanch par bhuna, desi ghee mein bandha, upar se chamakti shakkar.",
     specs: [
       ["Size", "Lagbhag 5.5 cm"],
@@ -32,7 +33,7 @@ export const PRODUCTS: Product[] = [
     id: "mathri",
     name: "Mathri",
     pack: "1 mathri",
-    price: 139,
+    price: 169,
     desc: "Badi, mothi aur khasta. Elaichi wali meethi mathri, desi ghee mein tali.",
     specs: [
       ["Size", "Lagbhag 14 cm"],
@@ -45,19 +46,43 @@ export const PRODUCTS: Product[] = [
     id: "combo",
     name: "Combo",
     pack: "1 laddu + 1 mathri",
-    price: 259,
-    desc: "Laddu aur mathri ek saath, alag-alag lene se ₹29 kam mein.",
+    price: 349,
+    desc: "Laddu aur mathri ek saath, alag-alag lene se ₹19 kam mein.",
     specs: [
       ["Laddu", "1 piece"],
       ["Mathri", "1 piece"],
       ["Net quantity", "2 pieces"],
     ],
   },
+  {
+    id: "docombo",
+    name: "Do Combo",
+    pack: "2 laddu + 2 mathri",
+    price: 649,
+    desc: "Do laddu aur do mathri: apne liye aur ghar walon ke liye. Alag-alag lene se ₹87 kam mein.",
+    specs: [
+      ["Laddu", "2 pieces"],
+      ["Mathri", "2 pieces"],
+      ["Net quantity", "4 pieces"],
+    ],
+  },
 ];
 
 // Delivery charge per order, in rupees. Free when the products total reaches FREE_DELIVERY_FROM.
-export const DELIVERY_FEE = 40;
-export const FREE_DELIVERY_FROM = 500;
+export const DELIVERY_FEE = 49;
+export const FREE_DELIVERY_FROM = 799;
+
+// Creator (influencer) codes, set 10 Dec 2026: ₹50 off when the products total is ₹599 or more,
+// one code use per customer (checked by mobile and email on paid orders), and the creator
+// earns ₹40 for each delivered order (per-creator amount can be changed in /admin).
+export const COUPON_MIN_ORDER = 599;
+export const COUPON_OFF = 50;
+export const COUPON_COMMISSION = 40;
+
+/** Creator codes are upper-case letters, digits and hyphens, e.g. SETHJI-RAHUL. */
+export function normalizeCode(raw: string) {
+  return raw.trim().toUpperCase().replace(/\s+/g, "").replace(/[^A-Z0-9-]/g, "").slice(0, 24);
+}
 
 // true = only Rajasthan PIN codes can order (use while GST registration is pending).
 // false = delivery open to all of India.
@@ -116,7 +141,7 @@ export function sanitizeCart(input: unknown): Cart {
   return out;
 }
 
-export function priceCart(cart: Cart) {
+export function priceCart(cart: Cart, discount = 0) {
   const lines: PricedLine[] = [];
   let itemsTotal = 0;
   for (const p of PRODUCTS) {
@@ -126,8 +151,10 @@ export function priceCart(cart: Cart) {
     itemsTotal += sub;
     lines.push({ id: p.id, name: p.name, pack: p.pack, qty, price: p.price, sub });
   }
+  // Free delivery is judged on the products total before any creator-code discount.
   const delivery = itemsTotal > 0 && itemsTotal < FREE_DELIVERY_FROM ? DELIVERY_FEE : 0;
-  return { lines, itemsTotal, delivery, total: itemsTotal + delivery };
+  const off = Math.max(0, Math.min(Math.round(discount), itemsTotal));
+  return { lines, itemsTotal, discount: off, delivery, total: itemsTotal - off + delivery };
 }
 
 export function isRajasthanPin(pin: string) {

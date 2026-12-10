@@ -21,6 +21,8 @@ export type OrderForEmail = {
   gift_message: string;
   items: PricedLine[];
   items_total: number;
+  discount?: number;
+  coupon_code?: string;
   delivery: number;
   total: number;
   rzp_payment_id?: string | null;
@@ -90,6 +92,7 @@ function itemsTable(o: OrderForEmail, totalLabel = "Total paid") {
     .join("");
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:15px;border-top:1px solid #EAD9C8;border-bottom:1px solid #EAD9C8;margin:12px 0">
 ${rows}
+${o.discount ? `<tr><td style="padding:6px 0;color:#2E7D32">Creator code ${esc(o.coupon_code ?? "")}</td><td align="right" style="padding:6px 0;color:#2E7D32">−${rs(o.discount)}</td></tr>` : ""}
 <tr><td style="padding:6px 0;color:#6E544A">Delivery</td><td align="right" style="padding:6px 0">${o.delivery === 0 ? "Free" : rs(o.delivery)}</td></tr>
 <tr><td style="padding:8px 0;font-weight:bold">${esc(totalLabel)}</td><td align="right" style="padding:8px 0;font-weight:bold">${rs(o.total)}</td></tr>
 </table>`;

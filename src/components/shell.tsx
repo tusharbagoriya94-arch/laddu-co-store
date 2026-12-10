@@ -130,6 +130,15 @@ export function QtyStepper({ value, onChange, label }: { value: number; onChange
 }
 
 export function ProductArt({ id }: { id: string }) {
+  if (id === "docombo") {
+    return (
+      <div className="media combo docombo" role="img" aria-label="2 laddu aur 2 mathri">
+        <img className="m" src="/assets/mathri-front.webp" alt="" loading="lazy" />
+        <img className="l" src="/assets/laddu-front.webp" alt="" loading="lazy" />
+        <span className="x2">× 2</span>
+      </div>
+    );
+  }
   if (id === "combo") {
     return (
       <div className="media combo" role="img" aria-label="Laddu aur mathri">
