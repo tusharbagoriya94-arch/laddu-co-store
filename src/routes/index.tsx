@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import type { ReactElement } from "react";
+import { useState, type ReactElement } from "react";
 
+import { GalleryStrip, hasGallery, ProductGallery } from "../components/gallery";
 import { Page, ProductArt, QtyStepper } from "../components/shell";
 import { useCart } from "../lib/cart";
 import { BUSINESS, DELIVERY_FEE, FREE_DELIVERY_FROM, PRODUCTS, RAJASTHAN_ONLY, rs } from "../lib/store";
@@ -51,9 +52,22 @@ function ProductCard({ id }: { id: (typeof PRODUCTS)[number]["id"] }) {
   const p = PRODUCTS.find((x) => x.id === id)!;
   const { cart, setQty, add, ready } = useCart();
   const qty = cart[p.id] ?? 0;
+  const [photo, setPhoto] = useState<number | null>(null);
+  const gid = hasGallery(p.id) ? p.id : null;
   return (
     <article className="product">
-      <ProductArt id={p.id} />
+      {gid ? (
+        <>
+          <button type="button" className="media-btn" onClick={() => setPhoto(0)} aria-label={`${p.name} ki photos dekhein`}>
+            <ProductArt id={p.id} />
+            <span className="media-badge">8 photos</span>
+          </button>
+          <GalleryStrip id={gid} onOpen={setPhoto} />
+          {photo !== null && <ProductGallery id={gid} name={p.name} start={photo} onClose={() => setPhoto(null)} />}
+        </>
+      ) : (
+        <ProductArt id={p.id} />
+      )}
       <div className="body">
         <h3>{p.name}</h3>
         <p className="desc">{p.desc}</p>
