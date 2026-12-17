@@ -1,7 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { POSTS } from "../lib/blog";
+
 const PAGES = [
   { path: "/", priority: "1.0" },
+  { path: "/blog", priority: "0.8" },
+  ...POSTS.map((p) => ({ path: `/blog/${p.slug}`, priority: "0.7" })),
   { path: "/policies", priority: "0.4" },
 ];
 

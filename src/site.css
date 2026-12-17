@@ -353,3 +353,26 @@ body.site-body { margin: 0; background: var(--cream); color: var(--ink); font-fa
 .gal-thumbs button { padding: 0; border: 2px solid transparent; border-radius: 6px; overflow: hidden; background: none; cursor: pointer; opacity: .65; }
 .gal-thumbs button.on { border-color: var(--gold); opacity: 1; }
 .gal-thumbs img { width: 100%; height: auto; display: block; }
+
+/* blog */
+.blog-page { padding: 40px 0 96px; }
+.blog-list { display: grid; gap: 18px; margin-top: 28px; }
+.blog-card { display: block; padding: 24px 26px; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; text-decoration: none; transition: transform .2s, border-color .2s; }
+.blog-card:hover { transform: translateY(-2px); border-color: var(--kumkum); }
+.blog-card h2 { font-size: 26px; }
+.blog-card p { color: var(--muted); margin-top: 8px; }
+.blog-meta { color: var(--muted); font-size: 14px; margin-top: 10px; }
+.article h1 { font-size: 40px; margin: 10px 0 14px !important; }
+.article .lead { font-size: 20px; color: var(--muted); margin-bottom: 8px; }
+.article h2 { font-size: 28px; margin: 36px 0 10px !important; }
+.article p { margin-top: 10px; }
+.article ul, .article ol { padding-left: 22px; display: grid; gap: 8px; margin-top: 10px; }
+.article .note { margin-top: 14px; padding: 12px 16px; border-left: 3px solid var(--gold); background: var(--sand); border-radius: 0 6px 6px 0; font-size: 16px; }
+.article .faq dt { font-weight: 700; margin-top: 14px; }
+.article .faq dd { margin: 4px 0 0; color: var(--muted); }
+.article-cta { margin-top: 40px; padding: 26px; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; }
+.article-cta h3 { font-size: 24px; margin-bottom: 8px !important; }
+.article-cta .btn-solid { margin-top: 14px; }
+.crumbs { font-size: 14px; color: var(--muted); }
+.crumbs a { color: var(--kumkum); }
+@media (max-width: 640px) { .article h1 { font-size: 30px; } .blog-card h2 { font-size: 22px; } }

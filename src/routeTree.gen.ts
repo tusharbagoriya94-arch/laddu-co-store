@@ -15,7 +15,9 @@ import { Route as PoliciesRouteImport } from './routes/policies'
 import { Route as CheckoutRouteImport } from './routes/checkout'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as BlogIndexRouteImport } from './routes/blog.index'
 import { Route as OrderCodeRouteImport } from './routes/order.$code'
+import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
 import { Route as ApiStopRemindersRouteImport } from './routes/api/stop-reminders'
 import { Route as ApiRazorpayWebhookRouteImport } from './routes/api/razorpay-webhook'
 import { Route as ApiIgRepliesRouteImport } from './routes/api/ig-replies'
@@ -51,9 +53,19 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BlogIndexRoute = BlogIndexRouteImport.update({
+  id: '/blog/',
+  path: '/blog/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OrderCodeRoute = OrderCodeRouteImport.update({
   id: '/order/$code',
   path: '/order/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BlogSlugRoute = BlogSlugRouteImport.update({
+  id: '/blog/$slug',
+  path: '/blog/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiStopRemindersRoute = ApiStopRemindersRouteImport.update({
@@ -88,7 +100,9 @@ export interface FileRoutesByFullPath {
   '/api/ig-replies': typeof ApiIgRepliesRoute
   '/api/razorpay-webhook': typeof ApiRazorpayWebhookRoute
   '/api/stop-reminders': typeof ApiStopRemindersRoute
+  '/blog/$slug': typeof BlogSlugRoute
   '/order/$code': typeof OrderCodeRoute
+  '/blog/': typeof BlogIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -101,7 +115,9 @@ export interface FileRoutesByTo {
   '/api/ig-replies': typeof ApiIgRepliesRoute
   '/api/razorpay-webhook': typeof ApiRazorpayWebhookRoute
   '/api/stop-reminders': typeof ApiStopRemindersRoute
+  '/blog/$slug': typeof BlogSlugRoute
   '/order/$code': typeof OrderCodeRoute
+  '/blog': typeof BlogIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -115,7 +131,9 @@ export interface FileRoutesById {
   '/api/ig-replies': typeof ApiIgRepliesRoute
   '/api/razorpay-webhook': typeof ApiRazorpayWebhookRoute
   '/api/stop-reminders': typeof ApiStopRemindersRoute
+  '/blog/$slug': typeof BlogSlugRoute
   '/order/$code': typeof OrderCodeRoute
+  '/blog/': typeof BlogIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -130,7 +148,9 @@ export interface FileRouteTypes {
     | '/api/ig-replies'
     | '/api/razorpay-webhook'
     | '/api/stop-reminders'
+    | '/blog/$slug'
     | '/order/$code'
+    | '/blog/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -143,7 +163,9 @@ export interface FileRouteTypes {
     | '/api/ig-replies'
     | '/api/razorpay-webhook'
     | '/api/stop-reminders'
+    | '/blog/$slug'
     | '/order/$code'
+    | '/blog'
   id:
     | '__root__'
     | '/'
@@ -156,7 +178,9 @@ export interface FileRouteTypes {
     | '/api/ig-replies'
     | '/api/razorpay-webhook'
     | '/api/stop-reminders'
+    | '/blog/$slug'
     | '/order/$code'
+    | '/blog/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -170,7 +194,9 @@ export interface RootRouteChildren {
   ApiIgRepliesRoute: typeof ApiIgRepliesRoute
   ApiRazorpayWebhookRoute: typeof ApiRazorpayWebhookRoute
   ApiStopRemindersRoute: typeof ApiStopRemindersRoute
+  BlogSlugRoute: typeof BlogSlugRoute
   OrderCodeRoute: typeof OrderCodeRoute
+  BlogIndexRoute: typeof BlogIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -217,11 +243,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/blog/': {
+      id: '/blog/'
+      path: '/blog'
+      fullPath: '/blog/'
+      preLoaderRoute: typeof BlogIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/order/$code': {
       id: '/order/$code'
       path: '/order/$code'
       fullPath: '/order/$code'
       preLoaderRoute: typeof OrderCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blog/$slug': {
+      id: '/blog/$slug'
+      path: '/blog/$slug'
+      fullPath: '/blog/$slug'
+      preLoaderRoute: typeof BlogSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/stop-reminders': {
@@ -266,7 +306,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiIgRepliesRoute: ApiIgRepliesRoute,
   ApiRazorpayWebhookRoute: ApiRazorpayWebhookRoute,
   ApiStopRemindersRoute: ApiStopRemindersRoute,
+  BlogSlugRoute: BlogSlugRoute,
   OrderCodeRoute: OrderCodeRoute,
+  BlogIndexRoute: BlogIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

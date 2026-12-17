@@ -35,6 +35,7 @@ export function Header() {
             <li><a href="/#products">Products</a></li>
             <li><a href="/#kahani">Hamari kahani</a></li>
             <li><a href="/#kaise">Order kaise karein</a></li>
+            <li><Link to="/blog">Blog</Link></li>
           </ul>
         </nav>
         <Link to="/checkout" className="cart-pill" aria-label={`Cart, ${count} items`}>
@@ -72,6 +73,7 @@ export function Footer() {
           <div>
             <h4>Jaankari</h4>
             <ul>
+              <li><Link to="/blog">Blog</Link></li>
               <li><Link to="/policies" hash="shipping">Shipping policy</Link></li>
               <li><Link to="/policies" hash="refund">Refund aur cancellation</Link></li>
               <li><Link to="/policies" hash="privacy">Privacy policy</Link></li>
